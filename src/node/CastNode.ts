@@ -3,6 +3,7 @@ import { ParserSpan } from "../ParserSpan.js";
 import { Type } from "../Type.js";
 import { Value } from "../Value.js";
 import { CallFrame } from "../CallFrame.js";
+import { AsyncCallFrame } from "../AsyncCallFrame.js";
 
 export class CastNode extends Node {
 
@@ -36,6 +37,14 @@ export class CastNode extends Node {
 
 	override evaluate(frame: CallFrame): Value {
 		const value = this._subnode.evaluate(frame);
+		if (!this._type.acceptsValue(value)) {
+			this.throwError(`cannot cast value of type ${Type.of(value)} to type ${this._type}`);
+		}
+		return value;
+	}
+
+	override async evaluateAsync(frame: AsyncCallFrame): Promise<Value> {
+		const value = await this._subnode.evaluateAsync(frame);
 		if (!this._type.acceptsValue(value)) {
 			this.throwError(`cannot cast value of type ${Type.of(value)} to type ${this._type}`);
 		}

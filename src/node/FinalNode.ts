@@ -3,6 +3,7 @@ import { ParserSpan } from "../ParserSpan.js";
 import { Value } from "../Value.js";
 import { Type } from "../Type.js";
 import { CallFrame } from "../CallFrame.js";
+import { AsyncCallFrame } from "../AsyncCallFrame.js";
 
 export class FinalNode extends Node {
 
@@ -46,6 +47,11 @@ export class FinalNode extends Node {
 
 	override evaluate(frame: CallFrame): Value {
 		this._value = this._subnode.evaluate(frame);
+		throw this;
+	}
+
+	override async evaluateAsync(frame: AsyncCallFrame): Promise<Value> {
+		this._value = await this._subnode.evaluateAsync(frame);
 		throw this;
 	}
 

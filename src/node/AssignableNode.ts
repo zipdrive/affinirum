@@ -2,11 +2,18 @@ import { Node } from "./Node.js";
 import { Type } from "../Type.js";
 import { Value } from "../Value.js";
 import { CallFrame } from "../CallFrame.js";
+import { AsyncCallFrame } from "../AsyncCallFrame.js";
 
 export interface AssignmentResolver {
 	readonly type?: Type;
 	set: (value: Value) => Value;
 	get: () => Value;
+}
+
+export interface AsyncAssignmentResolver {
+	readonly type?: Type;
+	set: (value: Value) => Promise<Value>;
+	get: () => Promise<Value>;
 }
 
 export abstract class AssignableNode extends Node {
@@ -19,6 +26,7 @@ export abstract class AssignableNode extends Node {
 
 	abstract compileAssignment(type: Type): AssignableNode;
 	abstract resolver(frame: CallFrame): AssignmentResolver | undefined;
+	abstract asyncResolver(frame: AsyncCallFrame): Promise<AsyncAssignmentResolver | undefined>;
 
 	reduceAssignmentType(type: Type): Type | undefined {
 		const targetType = this.type;

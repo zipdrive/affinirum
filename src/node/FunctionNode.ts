@@ -5,6 +5,7 @@ import { Type } from "../Type.js";
 import { Value } from "../Value.js";
 import { CallFrame } from "../CallFrame.js";
 import { FinalNode } from "./FinalNode.js";
+import { AsyncCallFrame } from "../AsyncCallFrame.js";
 
 export class FunctionNode extends Node {
 
@@ -47,6 +48,26 @@ export class FunctionNode extends Node {
 					subframe.set(arg, ix === index ? values.slice(ix) : values[ix]);
 				});
 				return this._subnode.evaluate(subframe);
+			}
+			catch (e) {
+				if (e instanceof FinalNode && e.level === "return") {
+					return e.value;
+				}
+				throw e;
+			}
+		};
+	}
+
+	override async evaluateAsync(frame: AsyncCallFrame): Promise<Value> {
+		const index = this._type.isVariadicFunction ? this._arguments.length - 1 : -1;
+		return async (...values: Value[]): Promise<Value> => {
+			frame.timer();
+			const subframe = frame.subframe(this._variables);
+			try {
+				this._arguments.forEach((arg, ix) => {
+					subframe.set(arg, ix === index ? values.slice(ix) : values[ix]);
+				});
+				return await this._subnode.evaluateAsync(subframe);
 			}
 			catch (e) {
 				if (e instanceof FinalNode && e.level === "return") {

@@ -5,6 +5,7 @@ import { ParserSpan } from "../ParserSpan.js";
 import { Value } from "../Value.js";
 import { Type } from "../Type.js";
 import { CallFrame } from "../CallFrame.js";
+import { AsyncCallFrame } from "../AsyncCallFrame.js";
 
 export class TernaryNode extends Node {
 
@@ -52,6 +53,12 @@ export class TernaryNode extends Node {
 		return this._cnode.evaluate(frame)
 			? this._tnode.evaluate(frame)
 			: this._enode.evaluate(frame);
+	}
+
+	override async evaluateAsync(frame: AsyncCallFrame): Promise<Value> {
+		return (await this._cnode.evaluateAsync(frame))
+			? this._tnode.evaluateAsync(frame)
+			: this._enode.evaluateAsync(frame);
 	}
 
 	override toString(ident: number = 0): string {

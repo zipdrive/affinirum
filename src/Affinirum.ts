@@ -29,6 +29,7 @@ import { functions } from "./dictionary/Functions.js";
 import { funcNot } from "./native/Boolean.js";
 import { funcNegate } from "./native/Number.js";
 import { parseAN, formatAN } from "./native/notation/AN.js"
+import { AsyncCallFrame } from "./AsyncCallFrame.js";
 
 export class Affinirum {
 
@@ -136,6 +137,49 @@ export class Affinirum {
 				frame.add(variable, value);
 			}
 			return this._root.evaluate(frame) ?? undefined;
+		}
+		catch (e) {
+			if (e instanceof FinalNode) {
+				if (e.level === "result") {
+					return e.value ?? undefined;
+				}
+				else {
+					throw this._root.throwError(`unexpected ${e.level} return`);
+				}
+			}
+			throw e;
+		}
+		finally {
+			frame.clearTimer();
+		}
+	}
+
+	/**
+		Evaluates the compiled expression using the provided input values.
+		@param values Values for the expression's input variables. Omitted when there are no input variables.
+		@param timeout Evaluation timeout in milliseconds. Omitted or non-positive values fallback to the configured default.
+		@returns The evaluated result.
+		@throws If an input value is missing or evaluation fails.
+	*/
+	async evaluateAsync(values?: Record<string, Value>, timeout?: number): Promise<Value> {
+		const timer = timeout && timeout >= 0
+			? timeout
+			: this._timeout;
+		const stop = timer ? new Date(new Date().getTime() + timer) : undefined;
+		const frame = new AsyncCallFrame(stop, this._scope.variables());
+		try {
+			const normalized = new WeakMap<object, Value>();
+			for (const [name, variable] of this._variables) {
+				if (!values || !Object.hasOwn(values, name)) {
+					this._varspans.get(name)?.throwError(`undefined variable ${name}:\n`);
+				}
+				const value = normalize(values?.[name] ?? undefined, normalized);
+				if (!variable.type.acceptsValue(value)) {
+					this._varspans.get(name)?.throwError(`unexpected type ${Type.of(value)} for variable ${name} of type ${variable.type}:\n`);
+				}
+				frame.add(variable, value);
+			}
+			return (await this._root.evaluateAsync(frame)) ?? undefined;
 		}
 		catch (e) {
 			if (e instanceof FinalNode) {

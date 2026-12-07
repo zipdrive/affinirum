@@ -8,6 +8,7 @@ import { Type } from "../Type.js";
 import { CallFrame } from "../CallFrame.js";
 import { funcCoalesce } from "../native/Unknown.js";
 import { funcAnd, funcOr } from "../native/Boolean.js";
+import { AsyncCallFrame } from "../AsyncCallFrame.js";
 
 export class CallNode extends InvocationNode {
 
@@ -73,7 +74,36 @@ export class CallNode extends InvocationNode {
 			}
 			args.push(arg);
 		}
-		return frame.define(func(...args), this.type);
+		const retValue = func(...args);
+		if (retValue instanceof Promise) {
+			this.throwError(`async functions not allowed when evaluating synchronously`);
+		}
+		return frame.define(retValue, this.type);
+	}
+
+	override async evaluateAsync(frame: AsyncCallFrame): Promise<Value> {
+		const func = await this._fnode.evaluateAsync(frame);
+		if (typeof func !== "function") {
+			this.throwError(`function expected not ${Type.of(func)}`);
+		}
+		const args: Value[] = [];
+		for (let i = 0; i < this._subnodes.length; ++i) {
+			const arg = await this._subnodes[i].evaluateAsync(frame);
+			if (i === 0) {
+				if (this._optional && arg == null) {
+					return undefined;
+				}
+				if (func === funcCoalesce.value && arg != null) {
+					return arg;
+				}
+			}
+			if (func === funcAnd.value && arg === false || func === funcOr.value && arg === true) {
+				return arg;
+			}
+			args.push(arg);
+		}
+		const retValue = func(...args);
+		return frame.define(retValue instanceof Promise ? (await retValue) : retValue, this.type);
 	}
 
 	override toString(ident: number = 0): string {

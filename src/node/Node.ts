@@ -1,7 +1,8 @@
 import { ParserSpan } from "../ParserSpan.js";
 import { Type } from "../Type.js";
-import { Value } from "../Value.js";
+import { AsyncValue, Value } from "../Value.js";
 import { CallFrame } from "../CallFrame.js";
+import { AsyncCallFrame } from "../AsyncCallFrame.js";
 
 export abstract class Node extends ParserSpan {
 
@@ -21,6 +22,8 @@ export abstract class Node extends ParserSpan {
 	}
 
 	abstract evaluate(frame: CallFrame): Value;
+
+	abstract evaluateAsync(frame: AsyncCallFrame): Promise<Value>;
 
 	satisfies(type: Type): boolean {
 		return type.accepts(this.type);

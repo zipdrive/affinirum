@@ -7,6 +7,7 @@ import { Value } from "../Value.js";
 import { Type } from "../Type.js";
 import { CallFrame } from "../CallFrame.js";
 import { funcAnd, funcOr } from "../native/Boolean.js";
+import { AsyncCallFrame } from "../AsyncCallFrame.js";
 
 export class AssignmentNode extends InvocationNode {
 
@@ -72,6 +73,27 @@ export class AssignmentNode extends InvocationNode {
 		}
 		const result = operation(value, this._subnode.evaluate(frame));
 		return resolver.set(frame.define(result, this._type ?? Type.Any));
+	}
+
+	override async evaluateAsync(frame: AsyncCallFrame): Promise<Value> {
+		const resolver = await this._anode.asyncResolver(frame);
+		if (!resolver) {
+			return undefined;
+		}
+		if (!this._operator) {
+			return resolver.set(await this._subnode.evaluateAsync(frame));
+		}
+		const value = await resolver.get();
+		if (resolver.type && !resolver.type.acceptsValue(value)) {
+			this._anode.throwError(`indexed value mismatch with expected type ${resolver.type}`);
+		}
+		const operation = this._operator.value as (left: Value, right: Value) => Value;
+		if (operation === funcAnd.value && value === false ||
+			operation === funcOr.value && value === true) {
+			return value;
+		}
+		const result = operation(value, await this._subnode.evaluateAsync(frame));
+		return resolver.set(await frame.define(result, this._type ?? Type.Any));
 	}
 
 	override toString(ident: number = 0): string {

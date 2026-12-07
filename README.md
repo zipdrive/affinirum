@@ -605,9 +605,31 @@ const result = expression.evaluate({
 }); // 90
 ```
 
-Affinirum checks that each input function is callable. The host must supply synchronous functions whose results match
-their declared Affinirum types. Each distinct input function gets one wrapper per evaluation, even if it appears in
-several places or inside an array or record.
+Affinirum checks that each input function is callable. Each distinct input function gets one wrapper per evaluation, even 
+if it appears in several places or inside an array or record.
+
+The host must supply functions which are either (1) synchronous functions whose return value directly matches their declared 
+Affinirum types, or (2) asynchronous functions whose return value matches the declared Affinirum type wrapped in a Promise.
+If any asynchronous function is supplied by the host, the compiled expression must be evaluated with `evaluateAsync` instead 
+of `evaluate`:
+
+```ts
+import { Affinirum, Type } from "affinirum";
+
+const expression = new Affinirum("discount(total)", {
+    strict: true,
+    type: Type.Float,
+    variables: {
+        total: Type.Float,
+        discount: Type.functionType([[Type.Float, [Type.Float]]]),
+    },
+});
+
+const result = await expression.evaluateAsync({
+    total: 100,
+    discount: async (amount: number): Promise<number> => amount * 0.9,
+}); // 90
+```
 
 The wrapper forwards the arguments directly to the host function. If the function returns a `bigint`, the wrapper
 converts it to a signed 64-bit integer. For example, `2n ** 63n` becomes `-(2n ** 63n)`. The same rule applies when

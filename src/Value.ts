@@ -1,5 +1,6 @@
 export type PrimitiveValue = undefined | null | number | boolean | Date | bigint | ArrayBuffer | string;
-export type Value = PrimitiveValue | Value[] | { [ key: string ]: Value } | ((...args: any[]) => Value);
+export type Value = PrimitiveValue | Value[] | { [ key: string ]: Value } | ((...args: any[]) => Value | Promise<Value>);
+export type AsyncValue = Value | Promise<Value>;
 
 export const normalize = (value: Value, normalized?: WeakMap<object, Value>): Value => {
 	if (typeof value === "bigint") {

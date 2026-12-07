@@ -4,6 +4,7 @@ import { Value } from "../Value.js";
 import { Type } from "../Type.js";
 import { JumpNode } from "./JumpNode.js";
 import { CallFrame } from "../CallFrame.js";
+import { AsyncCallFrame } from "../AsyncCallFrame.js";
 
 export class LoopNode extends Node {
 
@@ -57,6 +58,31 @@ export class LoopNode extends Node {
 				}
 			}
 			if (this._unode && this._unode.evaluate(frame)) {
+				break;
+			}
+		}
+		return result;
+	}
+
+	override async evaluateAsync(frame: AsyncCallFrame): Promise<Value> {
+		let result: Value = undefined;
+		while (true) {
+			frame.timer();
+			if (this._wnode && !(await this._wnode.evaluateAsync(frame))) {
+				break;
+			}
+			try {
+				result = await this._subnode.evaluateAsync(frame);
+			}
+			catch (e) {
+				if (!(e instanceof JumpNode)) {
+					throw e;
+				}
+				if (e.action === "exit") {
+					break;
+				}
+			}
+			if (this._unode && (await this._unode.evaluateAsync(frame))) {
 				break;
 			}
 		}

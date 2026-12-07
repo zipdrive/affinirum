@@ -3,6 +3,7 @@ import { ParserSpan } from "../ParserSpan.js";
 import { Value } from "../Value.js";
 import { Type } from "../Type.js";
 import { CallFrame } from "../CallFrame.js";
+import { AsyncCallFrame } from "../AsyncCallFrame.js";
 
 export class JumpNode extends Node {
 
@@ -29,6 +30,10 @@ export class JumpNode extends Node {
 	}
 
 	override evaluate(_: CallFrame): Value {
+		throw this;
+	}
+
+	override evaluateAsync(_: AsyncCallFrame): Promise<Value> {
 		throw this;
 	}
 

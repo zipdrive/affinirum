@@ -1,9 +1,10 @@
-import { AssignableNode, AssignmentResolver } from "./AssignableNode.js";
+import { AssignableNode, AssignmentResolver, AsyncAssignmentResolver } from "./AssignableNode.js";
 import { ParserSpan } from "../ParserSpan.js";
 import { InputVariable, LocalVariable, Variable } from "../Variable.js";
 import { Value } from "../Value.js";
 import { Type } from "../Type.js";
 import { CallFrame } from "../CallFrame.js";
+import { AsyncCallFrame } from "../AsyncCallFrame.js";
 
 export class VariableNode extends AssignableNode {
 
@@ -60,6 +61,10 @@ export class VariableNode extends AssignableNode {
 		return frame.get(this._variable);
 	}
 
+	override async evaluateAsync(frame: AsyncCallFrame): Promise<Value> {
+		return frame.get(this._variable);
+	}
+
 	override resolver(frame: CallFrame): AssignmentResolver {
 		return {
 			set: (value: Value) => {
@@ -70,6 +75,20 @@ export class VariableNode extends AssignableNode {
 				return frame.set(this._variable, value);
 			},
 			get: () => frame.get(this._variable),
+		};
+	}
+
+	override async asyncResolver(frame: AsyncCallFrame): Promise<AsyncAssignmentResolver> {
+		return {
+			set: async (value: Value): Promise<Value> => {
+				const type = this._variable.type;
+				if (!type.acceptsValue(value)) {
+					this.throwError(`type ${Type.of(value)} mismatch with expected type ${type}`);
+				}
+				const result = frame.set(this._variable, value);
+				return result instanceof Promise ? (await result) : result;
+			},
+			get: async () => frame.get(this._variable),
 		};
 	}
 

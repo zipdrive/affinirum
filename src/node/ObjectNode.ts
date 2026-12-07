@@ -1,9 +1,10 @@
 import { Node } from "./Node.js";
 import { ParserSpan } from "../ParserSpan.js";
 import { ConstantNode } from "./ConstantNode.js";
-import { Value } from "../Value.js";
+import { AsyncValue, Value } from "../Value.js";
 import { Type } from "../Type.js";
 import { CallFrame } from "../CallFrame.js";
+import { AsyncCallFrame } from "../AsyncCallFrame.js";
 
 export class ObjectNode extends Node {
 
@@ -68,6 +69,18 @@ export class ObjectNode extends Node {
 		const result: { [ key: string ]: Value } = Object.create(null);
 		for (const [key, value] of this._subnodes) {
 			result[key.evaluate(frame) as string] = value.evaluate(frame);
+		}
+		if (!this._type.acceptsValue(result)) {
+			this.throwError(`object value mismatch with expected type ${this._type}`);
+		}
+		return frame.define(result, this.type);
+	}
+
+	override async evaluateAsync(frame: AsyncCallFrame): Promise<Value> {
+		const result: { [ key: string ]: Value } = Object.create(null);
+		for (const [key, value] of this._subnodes) {
+			const evaluatedKey: Value = await key.evaluateAsync(frame);
+			result[evaluatedKey as string] = await value.evaluateAsync(frame);
 		}
 		if (!this._type.acceptsValue(result)) {
 			this.throwError(`object value mismatch with expected type ${this._type}`);

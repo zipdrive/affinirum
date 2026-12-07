@@ -1,4 +1,4 @@
-import { AssignableNode, AssignmentResolver } from "./AssignableNode.js";
+import { AssignableNode, AssignmentResolver, AsyncAssignmentResolver } from "./AssignableNode.js";
 import { Node } from "./Node.js";
 import { ConstantNode } from "./ConstantNode.js";
 import { Constant } from "../Constant.js";
@@ -7,6 +7,7 @@ import { Value } from "../Value.js";
 import { Type } from "../Type.js";
 import { CallFrame } from "../CallFrame.js";
 import { funcOptionalAt } from "../native/Composite.js";
+import { AsyncCallFrame } from "../AsyncCallFrame.js";
 
 export class AccessNode extends AssignableNode {
 
@@ -83,6 +84,23 @@ export class AccessNode extends AssignableNode {
 		return value;
 	}
 
+	override async evaluateAsync(frame: AsyncCallFrame): Promise<Value> {
+		const func = this._operator.value as (composite: Value, index: Value) => Value;
+		const composite = await this._subnode.evaluateAsync(frame);
+		if (func === funcOptionalAt.value && composite == null) {
+			return undefined;
+		}
+		const compositeType = this._operator.type.functionAtomArgType(0) ?? Type.Any;
+		if (!compositeType.acceptsValue(composite)) {
+			this.throwError("indexed value must be an array or object");
+		}
+		const value = func(composite, await this._inode.evaluateAsync(frame));
+		if (value != null && !this.type.acceptsValue(value)) {
+			this.throwError(`indexed value mismatch with expected type ${this._type}`);
+		}
+		return value;
+	}
+
 	override resolver(frame: CallFrame): AssignmentResolver | undefined {
 		const target = this._subnode instanceof AccessNode ? this._subnode : undefined;
 		const resolver = target?.resolver(frame);
@@ -145,6 +163,90 @@ export class AccessNode extends AssignableNode {
 			type,
 			get: () => Object.hasOwn(object, key) ? object[key] : undefined,
 			set: (value: Value) => {
+				if (!type.acceptsValue(value)) {
+					this.throwError(`indexed value mismatch with expected type ${type}`);
+				}
+				let obj: Record<string, Value> | undefined;
+				for (const constraint of new Set([compositeType, ...frame.definitions(object)])) {
+					if (constraint.isAny || constraint.equals(Type.Object)) {
+						continue;
+					}
+					if (!obj) {
+						obj = Object.assign(Object.create(null) as Record<string, Value>, object);
+						obj[key] = value;
+					}
+					if (!constraint.acceptsValue(obj)) {
+						this.throwError(`indexed value mismatch with expected type ${constraint}`);
+					}
+				}
+				object[key] = value;
+				return value;
+			},
+		};
+	}
+
+	override async asyncResolver(frame: AsyncCallFrame): Promise<AsyncAssignmentResolver | undefined> {
+		const target = this._subnode instanceof AccessNode ? this._subnode : undefined;
+		const resolver = await target?.asyncResolver(frame);
+		if (target && !resolver) {
+			return undefined;
+		}
+		const composite = await (resolver ? resolver.get() : this._subnode.evaluateAsync(frame));
+		if (composite == null) {
+			if (this._operator === funcOptionalAt) {
+				return undefined;
+			}
+			this.throwError("cannot assign through null");
+		}
+		const compositeType = resolver?.type ?? this._subnode.type;
+		const key = await this._inode.evaluateAsync(frame);
+		if (Array.isArray(composite)) {
+			if (typeof key !== "bigint") {
+				this.throwError("array index must be an integer");
+			}
+			const num = Number(key);
+			const index = num < 0 ? composite.length + num : num;
+			const type = compositeType.arrayAtomValType(index);
+			return {
+				type,
+				get: async () => index >= 0 && index < composite.length ? composite[index] : undefined,
+				set: async (value: Value): Promise<Value> => {
+					if (index < 0 || index >= composite.length) {
+						this.throwError("array index is out of range");
+					}
+					if (!type.acceptsValue(value)) {
+						this.throwError(`indexed value mismatch with expected type ${type}`);
+					}
+					let arr: Value[] | undefined;
+					for (const constraint of new Set([compositeType, ...frame.definitions(composite)])) {
+						if (constraint.isAny || constraint.equals(Type.Array)) {
+							continue;
+						}
+						if (!arr) {
+							arr = composite.slice();
+							arr[index] = value;
+						}
+						if (!constraint.acceptsValue(arr)) {
+							this.throwError(`indexed value mismatch with expected type ${constraint}`);
+						}
+					}
+					composite[index] = value;
+					return value;
+				},
+			};
+		}
+		if (!Type.Object.acceptsValue(composite)) {
+			this.throwError("indexed value must be an array or object");
+		}
+		if (typeof key !== "string") {
+			this.throwError("object key must be a string");
+		}
+		const object = composite as Record<string, Value>;
+		const type = compositeType.objectAtomValType(key);
+		return {
+			type,
+			get: async () => Object.hasOwn(object, key) ? object[key] : undefined,
+			set: async (value: Value): Promise<Value> => {
 				if (!type.acceptsValue(value)) {
 					this.throwError(`indexed value mismatch with expected type ${type}`);
 				}

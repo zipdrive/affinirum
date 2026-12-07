@@ -4,6 +4,7 @@ import { Constant } from "../Constant.js";
 import { Value } from "../Value.js";
 import { Type } from "../Type.js";
 import { CallFrame } from "../CallFrame.js";
+import { AsyncCallFrame } from "../AsyncCallFrame.js";
 
 export class ConstantNode extends Node {
 
@@ -26,6 +27,10 @@ export class ConstantNode extends Node {
 	}
 
 	override evaluate(frame: CallFrame): Value {
+		return frame.define(this._constant.value, this.type);
+	}
+
+	override async evaluateAsync(frame: AsyncCallFrame): Promise<Value> {
 		return frame.define(this._constant.value, this.type);
 	}
 

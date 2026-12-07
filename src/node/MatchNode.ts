@@ -6,6 +6,7 @@ import { Type } from "../Type.js";
 import { Value } from "../Value.js";
 import { CallFrame } from "../CallFrame.js";
 import { equals } from "../native/Unknown.js";
+import { AsyncCallFrame } from "../AsyncCallFrame.js";
 
 export class MatchNode extends Node {
 
@@ -54,6 +55,16 @@ export class MatchNode extends Node {
 			}
 		}
 		return this._enode.evaluate(frame);
+	}
+
+	override async evaluateAsync(frame: AsyncCallFrame): Promise<Value> {
+		const subject = await this._mnode.evaluateAsync(frame);
+		for (const [key, result] of this._subnodes) {
+			if (equals(subject, await key.evaluateAsync(frame))) {
+				return result.evaluateAsync(frame);
+			}
+		}
+		return this._enode.evaluateAsync(frame);
 	}
 
 	override toString(ident = 0): string {

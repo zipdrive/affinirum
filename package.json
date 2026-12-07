@@ -1,6 +1,6 @@
 {
 	"name": "affinirum",
-	"version": "2.0.5",
+	"version": "2.0.6",
 	"description": "Affinirum Scripting Language",
 	"main": "dst/cjs/index.js",
 	"module": "dst/index.js",
@@ -13,6 +13,10 @@
 		{
 			"name": "Riad Baghbanli",
 			"email": "riadb@affinir.com"
+		},
+		{
+			"name": "zipdrive",
+			"email": "phillips4271@gmail.com"
 		}
 	],
 	"keywords": [

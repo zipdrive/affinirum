@@ -6,6 +6,7 @@ import { Value } from "../Value.js";
 import { Type } from "../Type.js";
 import { CallFrame } from "../CallFrame.js";
 import { Variable } from "../Variable.js";
+import { AsyncCallFrame } from "../AsyncCallFrame.js";
 
 export class BlockNode extends Node {
 
@@ -58,6 +59,15 @@ export class BlockNode extends Node {
 		let result: Value = undefined;
 		for (const subnode of this._subnodes) {
 			result = subnode.evaluate(subframe);
+		}
+		return result;
+	}
+
+	override async evaluateAsync(frame: AsyncCallFrame): Promise<Value> {
+		const subframe = this._variables.length ? frame.subframe(this._variables) : frame;
+		let result: Value = undefined;
+		for (const subnode of this._subnodes) {
+			result = await subnode.evaluateAsync(subframe);
 		}
 		return result;
 	}
